@@ -76,7 +76,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	transactor := storage.NewTransactor(database)
 
 	var modelClient service.ModelClient = codexadapter.NewClient(cfg.ClassifierProvider)
-	classifier := service.NewClassifier(repository, modelClient)
+	classifier := service.NewClassifier(repository, transactor, modelClient)
 	messages := service.NewMessanger(logger, repository, transactor, classifier)
 	topics := service.NewEntityManager(repository)
 
@@ -114,30 +114,35 @@ func (a *App) Run(ctx context.Context) error {
 		}
 	}()
 
-	errCh := make(chan error, 1)
+	httpErrChan := make(chan error, 1)
+
+	// recover pending jobs
+	a.logger.Info("recovering pending jobs")
+	if err := a.classifier.RecoverPendingJobs(ctx); err != nil {
+		if errors.Is(err, context.Canceled) {
+			return nil
+		}
+		return fmt.Errorf("recover pending jobs: %w", err)
+	}
 
 	go a.classifier.ProcessJobWorker(ctx)
 
 	go func() {
 		a.logger.Info("starting http server", "addr", a.cfg.Addr, "sqlite_path", a.cfg.SQLitePath)
-		errCh <- a.server.ListenAndServe()
+		httpErrChan <- a.server.ListenAndServe()
 	}()
 
 	select {
 	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), a.cfg.ShutdownTimeout)
-		defer cancel()
-
-		a.logger.Info("shutting down http server")
-		if err := a.server.Shutdown(shutdownCtx); err != nil {
+		if err := a.shutdown(); err != nil {
 			return fmt.Errorf("shutdown http server: %w", err)
 		}
 
-		if err := <-errCh; err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := <-httpErrChan; err != nil && !errors.Is(err, http.ErrServerClosed) {
 			return fmt.Errorf("http server stopped: %w", err)
 		}
 		return nil
-	case err := <-errCh:
+	case err := <-httpErrChan:
 		if errors.Is(err, http.ErrServerClosed) {
 			return nil
 		}
@@ -151,4 +156,15 @@ func ensureDir(path string) error {
 		return nil
 	}
 	return os.MkdirAll(path, 0o755)
+}
+
+func (a *App) shutdown() error {
+	ctx, cancel := context.WithTimeout(context.Background(), a.cfg.ShutdownTimeout)
+	defer cancel()
+
+	a.logger.Info("shutting down http server")
+	if err := a.server.Shutdown(ctx); err != nil {
+		return err
+	}
+	return nil
 }
