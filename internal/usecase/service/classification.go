@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -13,6 +14,8 @@ import (
 
 	"pkb/internal/usecase/domain"
 	"pkb/prompts"
+
+	"github.com/mattn/go-sqlite3"
 )
 
 type JobTopicRepository interface {
@@ -178,6 +181,15 @@ func (c *Classifier) processJob(ctx context.Context, job domain.Job) {
 	c.mu.Unlock()
 	if err != nil {
 		slog.Error("failed to set job status", "id", job.ID, "error", err)
+
+		if sqliteErr, ok := errors.AsType[sqlite3.Error](err); ok && errors.Is(sqliteErr.Code, sqlite3.ErrBusy) {
+			slog.Info("classifier job busy")
+			time.AfterFunc(1*time.Second, func() {
+				if ctx.Err() == nil {
+					c.jobQ.Add(job)
+				}
+			})
+		}
 		return
 	}
 	if !claimed {
