@@ -1,5 +1,10 @@
 .env
 .idea
 data
+/.task/
+/.tasks/
+/.agents/
+/.codex/
+/Issues/
 /pkb
 /pkb_bin

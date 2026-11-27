@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"pkb/internal/adapters/codex"
 	"pkb/internal/app"
 	"pkb/internal/usecase/service/config"
 )
@@ -34,7 +35,13 @@ func main() {
 	}()
 	slog.Debug("debug message enabled")
 
-	application, err := app.New(cfg, slog.Default())
+	codexEnvDir, err := codex.EnsureEnvironment(cfg.DataDir)
+	if err != nil {
+		slog.Error("prepare codex environment", "error", err)
+		os.Exit(1)
+	}
+
+	application, err := app.New(cfg, slog.Default(), codexEnvDir)
 	if err != nil {
 		slog.Error("create app", "error", err)
 		os.Exit(1)

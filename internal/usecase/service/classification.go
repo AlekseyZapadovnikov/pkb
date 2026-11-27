@@ -26,6 +26,7 @@ type ModelClient interface {
 }
 
 type GenerateRequest struct {
+	JobID      int64
 	SystemText string
 	UserText   string
 }
@@ -155,6 +156,7 @@ func (c *Classifier) ProcessClassification(ctx context.Context, job domain.Job) 
 	slog.Debug("classification request sent to model", "job_id", job.ID, "source_message_id", sourceMessageID, "prompt_bytes", len(prompt))
 
 	ans, err := c.mc.GenerateJSON(ctx, GenerateRequest{
+		JobID:      job.ID,
 		SystemText: "",
 		UserText:   prompt,
 	})

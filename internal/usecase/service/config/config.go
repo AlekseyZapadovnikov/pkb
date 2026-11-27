@@ -10,7 +10,7 @@ import (
 
 // Config holds the settings required to run the local application.
 type Config struct {
-	Addr               string        `env:"PKB_ADDR" env-default:":8080"`
+	Addr               string        `env:"PKB_ADDR" env-default:":10100"`
 	DataDir            string        `env:"PKB_DATA_DIR" env-default:"data"`
 	SQLitePath         string        `env:"PKB_SQLITE_PATH"`
 	ShutdownTimeout    time.Duration `env:"PKB_SHUTDOWN_TIMEOUT" env-default:"5s"`

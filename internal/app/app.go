@@ -46,7 +46,7 @@ func InitLogger(dataDir string) (*os.File, error) {
 }
 
 // New prepares the application directories and initializes the HTTP server.
-func New(cfg config.Config, logger *slog.Logger) (*App, error) {
+func New(cfg config.Config, logger *slog.Logger, codexEnvDir string) (*App, error) {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -75,7 +75,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	repository := storage.NewRepository(database)
 	transactor := storage.NewTransactor(database)
 
-	var modelClient service.ModelClient = codexadapter.NewClient(cfg.ClassifierProvider)
+	var modelClient service.ModelClient = codexadapter.NewClient(cfg.ClassifierProvider, codexEnvDir)
 	classifier := service.NewClassifier(repository, modelClient)
 	messages := service.NewMessanger(logger, repository, transactor, classifier)
 	topics := service.NewEntityManager(repository)
